@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-const form = document.getElementById("gate"), word = document.getElementById("word"), enter = document.getElementById("enter"), note = document.getElementById("note");
+const root = document.documentElement, missing = () => root.classList.remove("sent");
 const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const load = async file => { const r = await fetch(file); if (!r.ok) throw Error(`${file}: ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
 const open = (key, sealed) => crypto.subtle.decrypt({name: "AES-GCM", iv: sealed.subarray(0, 12)}, key, sealed.subarray(12));
@@ -34,16 +34,10 @@ const show = async raw => {
 
 const bare = text => text.toLowerCase().replace(/[^\p{L}\p{N}-]/gu, "");
 const enterWith = async text => {
-  note.textContent = ""; enter.disabled = true; enter.textContent = "Opening"; window.onhashchange = null;
   try {
-    const raw = await fromPassword(text); history.replaceState(null, "", `#${encodeURIComponent(bare(text))}`); await show(raw);
-  } catch (error) {
-    document.documentElement.classList.remove("sent"); note.textContent = error.name === "OperationError" ? "Wrong password." : "The page could not be loaded. Try again.";
-    enter.disabled = false; enter.textContent = "Open"; word.select(); window.onhashchange = () => location.reload();
-  }
+    const raw = await fromPassword(text); history.replaceState(null, "", `#${encodeURIComponent(bare(text))}`); window.onhashchange = null; await show(raw);
+  } catch { missing(); }
 };
-form.onsubmit = e => { e.preventDefault(); enterWith(word.value); };
 const sent = decodeURIComponent(location.hash.slice(1)); window.onhashchange = () => location.reload();
-if (!window.crypto?.subtle) { note.textContent = "Open this page over https."; enter.disabled = true; }
-else if (sent && !navigator.webdriver) { document.documentElement.classList.add("sent"); enterWith(sent); }
+if (sent && !navigator.webdriver && window.crypto?.subtle) enterWith(sent); else missing();
 })();
